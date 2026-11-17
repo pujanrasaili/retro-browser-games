@@ -11,16 +11,22 @@ let rafCallback = null;
 const originalRaf = window.requestAnimationFrame;
 const originalCaf = window.cancelAnimationFrame;
 
-beforeEach(() => {
+// Installs the manual frame stepper. Jest's fake timers also replace requestAnimationFrame, so
+// a test that calls jest.useFakeTimers() after this must call it again, or the game's loop
+// would register with the fake clock instead of the stepper.
+function installFrameStepper() {
   rafCallback = null;
   window.requestAnimationFrame = (cb) => { rafCallback = cb; return 1; };
   window.cancelAnimationFrame = () => { rafCallback = null; };
-});
+}
+
+beforeEach(installFrameStepper);
 
 afterEach(() => {
   window.requestAnimationFrame = originalRaf;
   window.cancelAnimationFrame = originalCaf;
   localStorage.clear();
+  jest.useRealTimers();
 });
 
 function stepFrame() {
@@ -189,4 +195,98 @@ describe('Pong physics loop', () => {
     expect(hook.result.current.cpuWins).toBe(1);
     expect(localStorage.getItem('pong_cpu_wins')).toBe('1');
   });
+});
+
+const pressKey = (key) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key })); });
+const scoreFor = (side, hook) => {
+  // a ball leaving the left edge scores for the right player, and the right edge for the left
+  const ball = side === 'right' ? { ballX: 1, ballVX: -4 } : { ballX: 599, ballVX: 4 };
+  Object.assign(hook.state(), { ...ball, ballY: 200, ballVY: 0 });
+  stepFrame();
+};
+
+describe('pausing', () => {
+  test.each(['p', 'P', 'Escape'])('%s pauses a playing game and resumes a paused one', (key) => {
+    const { result } = startGame('2p');
+    pressKey(key);
+    expect(result.current.gameState).toBe('paused');
+    pressKey(key);
+    expect(result.current.gameState).toBe('playing');
+  });
+
+  test('while paused the game loop stops and the ball does not move; on resume it carries on, with no catch-up', () => {
+    const { state } = startGame('2p');
+    Object.assign(state(), { ballX: 300, ballY: 200, ballVX: 4, ballVY: 0 });
+    pressKey('p');
+    expect(rafCallback).toBeNull();           // the animation loop was cancelled
+    expect(state().ballX).toBe(300);
+    pressKey('p');
+    expect(rafCallback).not.toBeNull();       // and it is running again
+    stepFrame();
+    expect(state().ballX).toBe(304);          // exactly one frame of movement, nothing made up
+  });
+
+  test('other keys do not pause', () => {
+    const { result } = startGame('2p');
+    pressKey('x');
+    pressKey('Enter');
+    expect(result.current.gameState).toBe('playing');
+  });
+
+  test('the pause key does nothing before a game has started', () => {
+    const { result } = renderHook(() => usePongGame());
+    pressKey('p');
+    expect(result.current.gameState).toBe('idle');
+  });
+
+  test('the pause key does nothing once the game is over', () => {
+    const hook = startGame('2p');
+    for (let i = 0; i < 7; i++) scoreFor('left', hook);
+    expect(hook.result.current.gameState).toBe('over');
+    pressKey('p');
+    expect(hook.result.current.gameState).toBe('over');
+  });
+});
+
+describe('the right player winning', () => {
+  test('reaching 7 wins the match for the right player and ends the game', () => {
+    const hook = startGame('2p');
+    for (let i = 0; i < 7; i++) scoreFor('right', hook);
+    expect(hook.result.current.rightScore).toBe(7);
+    expect(hook.result.current.leftScore).toBe(0);
+    expect(hook.result.current.gameState).toBe('over');
+    expect(hook.result.current.winner).toBe('right');
+  });
+
+  test('losing to the CPU is not counted as a win against it', () => {
+    const hook = startGame('ai');
+    for (let i = 0; i < 7; i++) scoreFor('right', hook);
+    expect(hook.result.current.winner).toBe('right');
+    expect(hook.result.current.cpuWins).toBe(0);
+    expect(localStorage.getItem('pong_cpu_wins')).toBeNull();
+  });
+
+  test('a match is won by exactly 7: six points is not yet a win', () => {
+    const hook = startGame('2p');
+    for (let i = 0; i < 6; i++) scoreFor('right', hook);
+    expect(hook.result.current.rightScore).toBe(6);
+    expect(hook.result.current.gameState).toBe('playing');
+    expect(hook.result.current.winner).toBeNull();
+  });
+});
+
+describe('the score flash', () => {
+  test.each([['left', 'leftScorePop', 'rightScorePop'], ['right', 'rightScorePop', 'leftScorePop']])(
+    'a point for the %s player flashes only their score, for 300ms', (side, flashed, other) => {
+      jest.useFakeTimers();
+      installFrameStepper(); // fake timers replaced requestAnimationFrame; restore the stepper
+      const hook = startGame('2p');
+      scoreFor(side, hook);
+      expect(hook.result.current[flashed]).toBe(true);
+      expect(hook.result.current[other]).toBe(false);
+      act(() => { jest.advanceTimersByTime(299); });
+      expect(hook.result.current[flashed]).toBe(true);
+      act(() => { jest.advanceTimersByTime(1); });
+      expect(hook.result.current[flashed]).toBe(false);
+    });
 });
