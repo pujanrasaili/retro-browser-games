@@ -109,3 +109,28 @@ describe('useMinesweeper win and lose', () => {
     expect(result.current.board[4][0].revealed).toBe(false);
   });
 });
+
+// Regression: the best-time check was `!current || time < current`. A saved best of 0 seconds
+// is falsy, so `!current` was true and a later, slower win silently replaced it, losing a real
+// record. "No best yet" must mean "nothing saved", not "a falsy time".
+describe('a best time of zero seconds', () => {
+  test('is not overwritten by a slower win', () => {
+    localStorage.setItem('mine_best', JSON.stringify({ easy: 0 }));
+    const { result } = renderHook(() => useMinesweeper());
+    playToWin(result); // 5 seconds
+    expect(result.current.gameState).toBe('won');
+    expect(JSON.parse(localStorage.getItem('mine_best'))).toEqual({ easy: 0 });
+    expect(result.current.bestTimes.easy).toBe(0);
+  });
+
+  test('a win in under a second is saved, and a later slower win does not replace it', () => {
+    const { result } = renderHook(() => useMinesweeper());
+    act(() => result.current.handleReveal(4, 0)); // floods the whole board at time 0
+    expect(result.current.gameState).toBe('won');
+    expect(JSON.parse(localStorage.getItem('mine_best'))).toEqual({ easy: 0 });
+
+    act(() => result.current.resetGame('easy'));
+    playToWin(result); // 5 seconds this time
+    expect(JSON.parse(localStorage.getItem('mine_best'))).toEqual({ easy: 0 });
+  });
+});

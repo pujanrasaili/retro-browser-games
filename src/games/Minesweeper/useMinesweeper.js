@@ -99,7 +99,7 @@ export default function useMinesweeper() {
       // Save best time
       setBestTimes(prev => {
         const current = prev[difficulty];
-        if (!current || time < current) {
+        if (current === undefined || time < current) { // a saved best of 0 is a real best
           const updated = { ...prev, [difficulty]: time };
           localStorage.setItem('mine_best', JSON.stringify(updated));
           return updated;
@@ -157,7 +157,7 @@ export default function useMinesweeper() {
       setGameState('won');
       setBestTimes(prev => {
         const current = prev[difficulty];
-        if (!current || time < current) {
+        if (current === undefined || time < current) { // a saved best of 0 is a real best
           const updated = { ...prev, [difficulty]: time };
           localStorage.setItem('mine_best', JSON.stringify(updated));
           return updated;

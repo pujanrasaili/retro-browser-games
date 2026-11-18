@@ -172,3 +172,19 @@ describe('handleChordReveal (through the hook)', () => {
     expect(hook.result.current.board[2][2].revealed).toBe(false);
   });
 });
+
+describe('a best time of zero seconds (chord wins)', () => {
+  test('is not overwritten by a slower chord win', () => {
+    localStorage.setItem('mine_best', JSON.stringify({ easy: 0 }));
+    createBoard.mockImplementation(() => buildFixtureBoard());
+    const hook = renderHook(() => useMinesweeper());
+    act(() => hook.result.current.handleReveal(4, 7));
+    act(() => { jest.advanceTimersByTime(4000); });
+    [[3, 8], [4, 8], [5, 8]].forEach(([r, c]) =>
+      act(() => hook.result.current.handleFlag({ preventDefault() {} }, r, c)));
+    const h = hook.result.current;
+    act(() => useChord(h.board, h.gameState, h.rows, h.cols, h.handleChordReveal)(4, 7));
+    expect(hook.result.current.gameState).toBe('won');
+    expect(JSON.parse(localStorage.getItem('mine_best'))).toEqual({ easy: 0 });
+  });
+});
