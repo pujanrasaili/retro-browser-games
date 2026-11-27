@@ -128,3 +128,57 @@ describe('the 2048 best score', () => {
     expect(within(item2048()).getByText('000004')).toBeInTheDocument();
   });
 });
+
+describe('the Minesweeper best time', () => {
+  // The bomb item shows the hardest difficulty that has a saved time, as e.g. "HARD 1:35".
+  const mineItem = () => screen.getByText('💣').parentElement;
+  const withBest = (times) => localStorage.setItem('mine_best', JSON.stringify(times));
+
+  test('shows a dash when there is no saved time', () => {
+    render(<StatsBar />);
+    expect(within(mineItem()).getByText('—')).toBeInTheDocument();
+  });
+
+  test.each([
+    ['easy only', { easy: 42 }, 'EASY 42s'],
+    ['medium only', { medium: 65 }, 'MED 1:05'],
+    ['hard only', { hard: 95 }, 'HARD 1:35'],
+  ])('shows the time for the one difficulty beaten: %s', (_name, times, expected) => {
+    withBest(times);
+    render(<StatsBar />);
+    expect(within(mineItem()).getByText(expected)).toBeInTheDocument();
+  });
+
+  test('prefers the hardest difficulty beaten: hard over medium over easy', () => {
+    withBest({ easy: 10, medium: 20, hard: 30 });
+    const first = render(<StatsBar />);
+    expect(within(mineItem()).getByText('HARD 30s')).toBeInTheDocument();
+    first.unmount();
+
+    withBest({ easy: 10, medium: 20 });
+    const second = render(<StatsBar />);
+    expect(within(mineItem()).getByText('MED 20s')).toBeInTheDocument();
+    second.unmount();
+  });
+
+  test.each([
+    ['easy', { easy: 0 }, 'EASY 0s'],
+    ['medium', { medium: 0 }, 'MED 0s'],
+    ['hard', { hard: 0 }, 'HARD 0s'],
+  ])('a best time of zero seconds on %s is a real time, not "no time"', (_name, times, expected) => {
+    withBest(times);
+    render(<StatsBar />);
+    expect(within(mineItem()).getByText(expected)).toBeInTheDocument();
+  });
+
+  test.each([
+    ['text that is not JSON', 'this is not json{'],
+    ['JSON null', 'null'],
+    ['a JSON number', '5'],
+    ['an empty object', '{}'],
+  ])('shows a dash and does not crash for %s', (_name, saved) => {
+    localStorage.setItem('mine_best', saved);
+    render(<StatsBar />);
+    expect(within(mineItem()).getByText('—')).toBeInTheDocument();
+  });
+});
