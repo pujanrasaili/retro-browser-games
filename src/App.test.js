@@ -1,12 +1,9 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import App from './App';
 
-// First component test in the project. Kept deliberately conservative:
-// switching into Pong is avoided here since it drives a canvas +
-// requestAnimationFrame game loop, which needs more careful setup
-// (mocking canvas context, animation frames) than a first smoke test
-// should take on. Snake/Tetris/Minesweeper are lighter to mount since
-// they don't render to canvas.
+// App-level tests: the shell, the nav tabs, and the games mounted through them. Pong draws to a
+// canvas, which jsdom does not provide, so the tests that open the Pong tab stub the drawing
+// context (see the 'nav tabs' tests below).
 
 test('renders the app without crashing', () => {
   render(<App />);
@@ -90,4 +87,70 @@ test('the 2048 game can be started from its tab', () => {
   fireEvent.click(screen.getByText('▶ START'));
   // two starting tiles are dealt
   expect(document.querySelectorAll('.g2048-tile')).toHaveLength(2);
+});
+
+describe('the nav tabs', () => {
+  // jsdom has no canvas, and Pong draws to one as soon as it mounts, so give it a stub context.
+  beforeAll(() => {
+    HTMLCanvasElement.prototype.getContext = () => ({
+      clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+      setLineDash() {},
+    });
+  });
+
+  // One marker per game, found on that game's own screen and nowhere else.
+  const markers = {
+    snake: () => screen.queryByRole('heading', { name: '🐍 SNAKE' }),
+    tetris: () => screen.queryByRole('heading', { name: '🧱 TETRIS' }),
+    mines: () => screen.queryByTitle('New game'),
+    pong: () => screen.queryByRole('heading', { name: '🏓 PONG' }),
+    '2048': () => screen.queryByRole('heading', { name: '2048' }),
+  };
+  const visibleGames = () => Object.keys(markers).filter(key => markers[key]() !== null);
+  const tabs = [
+    ['snake', '🐍 SNAKE'], ['tetris', '🧱 TETRIS'], ['mines', '💣 MINES'],
+    ['pong', '🏓 PONG'], ['2048', '🔢 2048'],
+  ];
+  const nav = () => screen.getByRole('navigation');
+
+  test('the app starts on Snake and shows only Snake', () => {
+    render(<App />);
+    expect(visibleGames()).toEqual(['snake']);
+  });
+
+  test.each(tabs)('the %s tab opens its own game and no other', (key, label) => {
+    render(<App />);
+    // Go somewhere else first, so that clicking this tab is a real change (Snake is the default)
+    fireEvent.click(within(nav()).getByText(key === '2048' ? '🐍 SNAKE' : '🔢 2048'));
+    fireEvent.click(within(nav()).getByText(label));
+    expect(visibleGames()).toEqual([key]);
+  });
+
+  test('going through every tab in turn always shows exactly the chosen game', () => {
+    render(<App />);
+    tabs.forEach(([key, label]) => {
+      fireEvent.click(within(nav()).getByText(label));
+      expect(visibleGames()).toEqual([key]);
+    });
+  });
+
+  test('exactly one tab is highlighted, and it is the open one', () => {
+    render(<App />);
+    tabs.forEach(([, label]) => {
+      fireEvent.click(within(nav()).getByText(label));
+      const active = [...nav().querySelectorAll('.nav-btn.active')];
+      expect(active.map(button => button.textContent)).toEqual([label]);
+    });
+  });
+
+  test('coming back to a game starts it fresh rather than where it was left', () => {
+    render(<App />);
+    fireEvent.click(within(nav()).getByText('🔢 2048'));
+    fireEvent.click(screen.getByText('▶ START'));
+    expect(document.querySelectorAll('.g2048-tile')).toHaveLength(2); // a game is under way
+    fireEvent.click(within(nav()).getByText('🐍 SNAKE'));
+    fireEvent.click(within(nav()).getByText('🔢 2048'));
+    expect(document.querySelectorAll('.g2048-tile')).toHaveLength(0);
+    expect(screen.getByText('▶ START')).toBeInTheDocument(); // back to the idle screen
+  });
 });
