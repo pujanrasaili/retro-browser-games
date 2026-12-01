@@ -2,6 +2,25 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { DIFFICULTIES, createBoard, floodReveal } from './mineUtils';
 import { sounds } from '../../utils/sound';
 
+// Reads the saved best times, trusting only a valid time (a number of at least zero) for a known
+// difficulty. Whatever else is found there (damaged data, JSON null, a number, an array) loads as
+// no time at all. Returning the parsed value as it came used to hand a saved `null` straight to
+// the screen, which then crashed on bestTimes[difficulty].
+function loadBestTimes() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('mine_best') || '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const clean = {};
+    Object.keys(DIFFICULTIES).forEach((difficulty) => {
+      const time = parsed[difficulty];
+      if (Number.isFinite(time) && time >= 0) clean[difficulty] = time;
+    });
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
 export default function useMinesweeper() {
   const [difficulty, setDifficultyState] = useState(
     () => localStorage.getItem('mine_difficulty') || 'easy'
@@ -17,11 +36,7 @@ export default function useMinesweeper() {
   const [firstClick, setFirstClick] = useState(true);
   const [halfwayCelebrated, setHalfwayCelebrated] = useState(false);
   const halfwayShownRef = useRef(false);
-  const [bestTimes, setBestTimes] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('mine_best') || '{}');
-    } catch { return {}; }
-  });
+  const [bestTimes, setBestTimes] = useState(loadBestTimes);
   const timerRef = useRef(null);
 
   const { rows, cols, mines } = DIFFICULTIES[difficulty];
