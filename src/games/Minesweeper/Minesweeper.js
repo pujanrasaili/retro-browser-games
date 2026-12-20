@@ -36,7 +36,7 @@ export default function Minesweeper() {
 
   const faceMap = { idle: '🙂', playing: '🙂', won: '😎', lost: '😵' };
   const bestTime = bestTimes[difficulty];
-  const isNewBest = gameState === 'won' && (!bestTime || time <= bestTime);
+  const isNewBest = gameState === 'won' && (bestTime === undefined || time <= bestTime);
   const handleChord = useChord(board, gameState, rows, cols, handleChordReveal);
 
   // Count correctly placed flags (on actual mines) for the lose screen
