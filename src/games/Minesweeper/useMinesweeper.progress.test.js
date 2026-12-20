@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react';
-import useMinesweeper from './useMinesweeper';
+import useMinesweeper, { useChord } from './useMinesweeper';
 import { createBoard } from './mineUtils';
 import { buildFixtureBoard } from './testFixtures';
 
@@ -86,5 +86,64 @@ describe('the halfway celebration', () => {
     act(() => hook.result.current.resetGame('easy'));
     click(hook, 4, 0);
     expect(hook.result.current.halfwayCelebrated).toBe(true);
+  });
+});
+
+// The chord handler (a double-click on a number whose flags are all placed) has its own copy of the
+// halfway logic, separate from the one for an ordinary click, so it needs its own tests. On the wall
+// board, (4,3) touches three wall mines. With those flagged, chording it opens its other neighbours,
+// which cascade through columns 0-3: the same 36 of 71 safe cells.
+describe('the halfway celebration through a chord', () => {
+  const flag = (hook, row, col) =>
+    act(() => hook.result.current.handleFlag({ preventDefault() {} }, row, col));
+  const chord = (hook, row, col) => {
+    const h = hook.result.current;
+    act(() => useChord(h.board, h.gameState, h.rows, h.cols, h.handleChordReveal)(row, col));
+  };
+  const readyToChord = () => {
+    const hook = renderHook(() => useMinesweeper());
+    click(hook, 4, 3);                       // a 3: opens only itself
+    [[3, 4], [4, 4], [5, 4]].forEach(([row, col]) => flag(hook, row, col));
+    return hook;
+  };
+
+  test('a chord that clears over half the board celebrates, fading after 1.2s', () => {
+    const hook = readyToChord();
+    expect(hook.result.current.halfwayCelebrated).toBe(false);
+    chord(hook, 4, 3);
+    expect(revealedSafeCells(hook)).toBe(36);
+    expect(hook.result.current.gameState).toBe('playing');
+    expect(hook.result.current.halfwayCelebrated).toBe(true);
+    act(() => { jest.advanceTimersByTime(1199); });
+    expect(hook.result.current.halfwayCelebrated).toBe(true);
+    act(() => { jest.advanceTimersByTime(1); });
+    expect(hook.result.current.halfwayCelebrated).toBe(false);
+  });
+
+  test('only once per game: a click after a celebrating chord does not celebrate again', () => {
+    const hook = readyToChord();
+    chord(hook, 4, 3);
+    act(() => { jest.advanceTimersByTime(1200); });
+    click(hook, 4, 5);                       // still more than half revealed
+    expect(hook.result.current.halfwayCelebrated).toBe(false);
+  });
+
+  test('a celebration from a click is not repeated by a later chord', () => {
+    const hook = readyToChord();
+    click(hook, 4, 0);                       // an ordinary click clears the left side: celebrates
+    expect(hook.result.current.halfwayCelebrated).toBe(true);
+    act(() => { jest.advanceTimersByTime(1200); });
+    chord(hook, 4, 3);                       // nothing new to open, and it must not celebrate again
+    expect(hook.result.current.halfwayCelebrated).toBe(false);
+  });
+
+  test('a chord that wins the game does not celebrate halfway', () => {
+    createBoard.mockImplementation(() => buildFixtureBoard());  // the right-hand wall layout
+    const hook = renderHook(() => useMinesweeper());
+    click(hook, 4, 7);
+    [[3, 8], [4, 8], [5, 8]].forEach(([row, col]) => flag(hook, row, col));
+    chord(hook, 4, 7);
+    expect(hook.result.current.gameState).toBe('won');
+    expect(hook.result.current.halfwayCelebrated).toBe(false);
   });
 });
