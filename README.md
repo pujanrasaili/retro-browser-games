@@ -363,52 +363,58 @@ npm test              # watch mode
 npm run test:coverage # one-off run with a coverage report
 ```
 
-**457 tests, ~92% statement coverage** as of the last measurement. Coverage is
-uneven by design, not oversight:
+**670 tests, 97.9% statement coverage** as of the last measurement
+(`npm run test:coverage` prints the current figures).
 
-- **Fully covered**: pure logic utilities (formatScore, formatTime, Tetris
-  piece rotation/spawning, Minesweeper board generation and flood-fill,
-  chord-click logic), all 4 game hooks' core behavior, and all 4 game
-  components' presentational rendering (button clicks, overlay text, correct
-  hook calls).
-- **Also covered**: Tetris's line-clearing sequence end to end (stacked
-  pieces fill rows, the 300ms flash runs, the cleared-line count updates), tested
-  with fake timers. Score and level changes during a clear are not asserted.
-- **Also covered**: Pong's real-time physics loop (ball movement, bounces, the speed
-  cap that prevents tunneling through a paddle, paddle and AI control, scoring, game
-  over), driven frame by frame through a manually stepped `requestAnimationFrame`
-  mock; the keyboard handlers in Snake and Tetris, using real `keydown` events;
-  and Minesweeper's win and lose paths, best-time saving, chord-click and board
-  rendering, using a hand-built board in place of the random one; the Tetris
-  component's drawing of the falling piece, ghost piece, next and hold previews; and
-  the touch controls: Snake's swipe gestures (with a minimum distance so a tap does
-  not steer) and Pong's drag-to-move, including the 2-player left/right split,
-  multi-touch, and a canvas that is scaled or offset on screen; and the sound
-  engine, using a fake audio device that records what it is asked to play; and all
-  of 2048 (move and merge rules, spawning, win and game over, the state hook,
-  keyboard and swipe controls, the screen). Many of
-  these were
-  mutation-checked: deliberately breaking the code makes exactly the intended test
-  fail.
-- **Not covered**: the `index.js` entry point and a handful of individual lines in
-  the components. Nothing is tested on a real device: touch behavior is simulated
-  with synthetic events, the `touch-action: none` CSS that stops the page scrolling
-  during a drag or swipe cannot be exercised by the test environment at all, and the
-  sound tests check what the audio API is asked to play, not what anyone hears.
+- **Covered**
+  - **Pure logic**: score and time formatting (including bad input), swipe direction, Tetris
+    piece rotation and spawning, Minesweeper board generation, flood fill and chord logic, and
+    every rule of 2048 (sliding, merging, spawning, winning, game over).
+  - **Each game's rules and state**: Snake (walls, wrap-around, running into yourself,
+    milestones, saved settings and bests), Tetris (gravity, the line-clear flash, the TETRIS
+    bonus, levelling up, holding and swapping, rotating next to a wall, the NEXT preview),
+    Minesweeper (winning, losing, best times, chord clicks, the halfway celebration, damaged
+    saved data), Pong (frame-by-frame physics, pausing, scoring, the CPU) and 2048 (the state
+    hook, best score, keep-playing).
+  - **Every screen**: counters and faces, overlays, buttons, labels, badges and the board
+    itself, each rendered from scripted game state.
+  - **Controls**: the keyboard handlers in Snake, Tetris, Pong and 2048, and the touch controls
+    (Snake and 2048 swipes with a minimum distance so a tap never steers, Pong dragging with
+    the 2-player split and multi-touch, and a canvas that is scaled or offset on screen).
+  - **The shell**: every nav tab opens its own game, the stats bar and its reset button, the
+    entry point (including that the app runs under React StrictMode), and the sound engine
+    against a fake audio device that records what it is asked to play.
 
-See the commit history for the reasoning behind specific testing decisions —
-several commits document real bugs the tests caught, including a
-temporal-dead-zone crash in Tetris, a crash-on-reload in Snake (a corrupted
-saved difficulty), dev-mode double counting in Snake and Pong (React
-StrictMode runs state updaters twice, so side effects inside them ran twice),
-and a plain tap turning the Snake's direction on touch screens.
+  Many of these tests were mutation-checked: deliberately breaking the code makes exactly the
+  intended test fail. Where it did not, that exposed a hole in the test, which was then fixed,
+  or an equivalent change that cannot be seen on screen.
+- **Not covered**: a handful of rarely taken branches (for example the sound for winning on
+  Hard in Minesweeper, which would need a 16x30 board of 99 mines, and Tetris's rotation nudge
+  to the right). Nothing is tested on a real device: touch behavior is simulated with synthetic
+  events, the `touch-action: none` CSS that stops the page scrolling cannot be exercised by the
+  test environment, the sound tests check what the audio API is asked to play and not what
+  anyone hears, and how things look (colors, sizes, spacing, phone layouts) is not tested at all.
+
+Several commits document real bugs the tests caught, found by reading what the coverage run left
+untested and by breaking the code on purpose:
+
+- **Tetris**: a crash on every mount (a variable used before its declaration), and the NEXT
+  preview never being used (the piece shown was thrown away and a different one appeared).
+- **Snake**: a crash on reload after eating (a damaged saved difficulty), a plain tap turning the
+  snake, and doubled scoring in development.
+- **Pong**: one win against the CPU counted twice in development.
+- **Minesweeper**: a best time of zero seconds overwritten by a slower win (in two places in the
+  game and once on the win screen), and a damaged saved time crashing the screen.
+
+(The doubled scoring in Snake and Pong came from React StrictMode, which runs state updaters
+twice in development and so exposed side effects that had been placed inside them.)
 
 ## Project Stats
 
 ![Games](https://img.shields.io/badge/Games-5%20Live-39ff14?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-457%20passing-39ff14?style=flat-square)
-![Commits](https://img.shields.io/badge/Commits-170%2B-bf5fff?style=flat-square)
-![Lines](https://img.shields.io/badge/Code-8000%2B%20lines-00f5ff?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-670%20passing-39ff14?style=flat-square)
+![Commits](https://img.shields.io/badge/Commits-180%2B-bf5fff?style=flat-square)
+![Lines](https://img.shields.io/badge/Code-10000%2B%20lines-00f5ff?style=flat-square)
 ![No Dependencies](https://img.shields.io/badge/Extra%20Deps-Zero-ff4757?style=flat-square)
 
 ## Author
