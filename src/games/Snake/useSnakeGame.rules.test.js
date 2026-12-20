@@ -188,3 +188,46 @@ describe('saved settings', () => {
     expect(localStorage.getItem('snake_walls')).toBe('true');
   });
 });
+
+describe('the best score and the best length', () => {
+  // The first food is eaten on the first tick: score 10 and length 4.
+  const eatOne = () => {
+    placeFoodAt([11, 10]);
+    const hook = start();
+    tick(hook);
+    return hook;
+  };
+
+  test('a lower score does not lower or rewrite the saved best score', () => {
+    localStorage.setItem('snake_best', '500');
+    const hook = eatOne();
+    expect(hook.result.current.score).toBe(10);
+    expect(hook.result.current.highScore).toBe(500);
+    expect(localStorage.getItem('snake_best')).toBe('500');
+  });
+
+  test('a shorter snake does not lower or rewrite the saved best length', () => {
+    localStorage.setItem('snake_best_length', '20');
+    const hook = eatOne();
+    expect(hook.result.current.snake).toHaveLength(4);
+    expect(hook.result.current.bestLength).toBe(20);
+    expect(localStorage.getItem('snake_best_length')).toBe('20');
+  });
+
+  test('beating the saved best score replaces it, and so does beating the best length', () => {
+    localStorage.setItem('snake_best', '5');
+    localStorage.setItem('snake_best_length', '3');
+    const hook = eatOne();
+    expect(hook.result.current.highScore).toBe(10);
+    expect(localStorage.getItem('snake_best')).toBe('10');
+    expect(hook.result.current.bestLength).toBe(4);
+    expect(localStorage.getItem('snake_best_length')).toBe('4');
+  });
+
+  test('an exact tie with the saved best is not a new best (nothing is rewritten)', () => {
+    localStorage.setItem('snake_best', '10');
+    const hook = eatOne();
+    expect(hook.result.current.highScore).toBe(10);
+    expect(localStorage.getItem('snake_best')).toBe('10');
+  });
+});
