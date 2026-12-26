@@ -315,6 +315,39 @@ Star this repo if you had fun playing!
 - Beating the CPU is tracked permanently — check your win count on the idle screen
 - Beat **Hard** difficulty for a special LEGENDARY WIN! screen
 
+### Optional phone paddles
+
+The normal build needs no phone service. To enable phones, build from the game root
+with a pinned [Controller+ SDK](https://github.com/controller-plus/sdk) checkout beside it.
+No SDK install is needed. Serve the whole output over HTTPS with JavaScript MIME types for
+`.mjs`. Keep the SDK Integration License and notices with its files.
+
+```bash
+git clone --branch v0.40.5 --depth 1 https://github.com/controller-plus/sdk.git ../sdk
+REACT_APP_PONG_RELAY=https://controller.plus npm run build
+mkdir -p build/pong-sdk
+git -C ../sdk archive 35e3a4132e9a8eced61333e1b179463ba9e55c09 src LICENSE.md | tar -xf - -C build/pong-sdk
+```
+
+1. Open **Pong → Phone controls → Connect**. Scan the computer's QR with a phone
+   camera, select **Join in your browser**, then **Play** or **Skip**.
+2. Match the phone number on both screens. Choose **P1 GREEN** or **P2 RED** on
+   the computer. Add another phone or press **Done**. Start on the computer or phone.
+   For **VS CPU**, leave P2 free. W/S, arrow keys and canvas touch still work.
+3. Hold **UP** or **DOWN**. Hold **FINE** with the other thumb for smaller moves.
+   A dropped controller pauses play. Rejoin with the same browser tab, then resume.
+   Use **Phone controls** to disconnect a phone or end the room.
+
+Only **Connect** or **Retry** loads the local `relay-host.mjs` and `surface.mjs`
+modules and their imports. The configured origin is trusted to create the room
+(`POST /relay/api/rooms`), supply the invitation and host the WebSocket relay.
+There is no relay discovery or peer connection. The service sees the game name,
+room and connection data, controller input and each phone's control layout.
+Scores and physics stay on the computer. Phones use the service's current browser
+controller, which can collect [usage counts](https://controller.plus/privacy).
+Keep the invitation private. To disable, rebuild without `REACT_APP_PONG_RELAY`
+and deploy the clean output.
+
 ---
 
 ## How to Play — 2048

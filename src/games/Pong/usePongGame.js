@@ -50,10 +50,15 @@ export default function usePongGame() {
   }, []);
 
   const stateRef = useRef(initialState());
+  const [phones, setPhones] = useState([]);
+  const p1 = phones.find(phone => phone.seat === 1);
+  const p2 = phones.find(phone => phone.seat === 2);
+  const pause = useCallback(() => setGameState(s => s === 'playing' ? 'paused' : s), []);
+  const resume = useCallback(() => setGameState(s => s === 'paused' ? 'playing' : s), []);
   const keysRef = useRef({});
   const rafRef = useRef(null);
 
-  const resetGame = useCallback((selectedMode = mode) => {
+  const resetGame = useCallback((selectedMode = mode, nextState = 'playing') => {
     setMode(selectedMode);
     setLeftScore(0);
     setRightScore(0);
@@ -61,7 +66,7 @@ export default function usePongGame() {
     rightScoreRef.current = 0;
     setWinner(null);
     stateRef.current = initialState();
-    setGameState('playing');
+    setGameState(nextState);
   }, [mode]);
 
   const resetBall = useCallback((direction) => {
@@ -86,6 +91,7 @@ export default function usePongGame() {
   // Pause toggle
   useEffect(() => {
     const handlePause = (e) => {
+      if (e.target.closest?.('dialog')) return;
       if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
         setGameState(s => (s === 'playing' ? 'paused' : s === 'paused' ? 'playing' : s));
       }
@@ -105,15 +111,14 @@ export default function usePongGame() {
       const s = stateRef.current;
       const keys = keysRef.current;
 
-      // Left paddle: W/S
-      if (keys['w'] || keys['W']) s.leftY -= PADDLE_SPEED;
-      if (keys['s'] || keys['S']) s.leftY += PADDLE_SPEED;
+      // Read held input once per frame. Keyboard still works if a phone goes away.
+      const left = Number(!!(keys.s || keys.S)) - Number(!!(keys.w || keys.W));
+      s.leftY += PADDLE_SPEED * (left || p1?.move() || 0);
       s.leftY = Math.max(0, Math.min(CANVAS_HEIGHT - PADDLE_HEIGHT, s.leftY));
 
       if (mode === '2p') {
-        // Right paddle: Arrow Up/Down
-        if (keys['ArrowUp']) s.rightY -= PADDLE_SPEED;
-        if (keys['ArrowDown']) s.rightY += PADDLE_SPEED;
+        const right = Number(!!keys.ArrowDown) - Number(!!keys.ArrowUp);
+        s.rightY += PADDLE_SPEED * (right || p2?.move() || 0);
         s.rightY = Math.max(0, Math.min(CANVAS_HEIGHT - PADDLE_HEIGHT, s.rightY));
       } else {
         // AI: track ball with lag that scales by difficulty
@@ -213,12 +218,12 @@ export default function usePongGame() {
 
     rafRef.current = requestAnimationFrame(tick);
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
-  }, [gameState, mode, aiDifficulty, resetBall]);
+  }, [gameState, mode, aiDifficulty, resetBall, p1, p2]);
 
   return {
     leftScore, rightScore, gameState, winner, mode, cpuWins, aiDifficulty, setAiDifficulty,
     leftScorePop, rightScorePop,
-    stateRef, resetGame, setMode,
+    stateRef, resetGame, setMode, pause, resume, phones, setPhones, p1, p2,
     CANVAS_WIDTH, CANVAS_HEIGHT, PADDLE_WIDTH, PADDLE_HEIGHT, BALL_SIZE, WINNING_SCORE,
   };
 }

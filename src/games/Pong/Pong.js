@@ -2,13 +2,16 @@ import React, { useRef, useEffect } from 'react';
 import usePongGame from './usePongGame';
 import './Pong.css';
 
+const PhoneControls = process.env.REACT_APP_PONG_RELAY ? require('./PhoneControls').default : null;
+
 export default function Pong() {
+  const game = usePongGame();
   const {
     leftScore, rightScore, gameState, winner, mode, cpuWins, aiDifficulty, setAiDifficulty,
     leftScorePop, rightScorePop,
-    stateRef, resetGame, setMode,
+    stateRef, resetGame, p1, p2,
     CANVAS_WIDTH, CANVAS_HEIGHT, PADDLE_WIDTH, PADDLE_HEIGHT, BALL_SIZE, WINNING_SCORE,
-  } = usePongGame();
+  } = game;
 
   const canvasRef = useRef(null);
   const leftMatchPoint = gameState === 'playing' && leftScore === WINNING_SCORE - 1;
@@ -92,17 +95,19 @@ export default function Pong() {
 
   return (
     <div className="pong-wrapper">
+      {PhoneControls && <PhoneControls game={game} />}
+
       {/* Score bar */}
       <div className="pong-score-bar">
         <div className="pong-score-item">
-          <span className="pong-score-label pixel-font">YOU</span>
+          <span className="pong-score-label pixel-font">{p1 ? 'P1' : 'YOU'}</span>
           <span className={`pong-score-value pixel-font${leftScorePop ? ' pop' : ''}`}>{leftScore}</span>
           {leftMatchPoint && <span className="pong-match-point pixel-font">MATCH POINT</span>}
         </div>
         <span className="pong-vs pixel-font">VS</span>
         <div className="pong-score-item">
           <span className="pong-score-label pixel-font">
-            {mode === 'ai' ? `CPU (${aiDifficulty.charAt(0).toUpperCase()})` : 'P2'}
+            {mode === 'ai' && !p2 ? `CPU (${aiDifficulty.charAt(0).toUpperCase()})` : 'P2'}
           </span>
           <span className={`pong-score-value right pixel-font${rightScorePop ? ' pop' : ''}`}>{rightScore}</span>
           {rightMatchPoint && <span className="pong-match-point pixel-font">MATCH POINT</span>}
@@ -151,9 +156,10 @@ export default function Pong() {
                 ))}
               </div>
               <div className="pong-controls">
-                <button className="pong-btn pixel-font" onClick={() => resetGame('ai')}>▶ VS CPU</button>
+                <button className="pong-btn pixel-font" disabled={!!p2} onClick={() => resetGame('ai')}>▶ VS CPU</button>
                 <button className="pong-btn pixel-font" onClick={() => resetGame('2p')}>▶ 2 PLAYER</button>
               </div>
+              {p2 && <small>Disconnect P2 in phone controls to play the CPU.</small>}
             </div>
           </div>
         )}
