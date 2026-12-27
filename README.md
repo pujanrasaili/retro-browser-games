@@ -323,10 +323,10 @@ No SDK install is needed. Serve the whole output over HTTPS with JavaScript MIME
 `.mjs`. Keep the SDK Integration License and notices with its files.
 
 ```bash
-git clone --branch v0.40.5 --depth 1 https://github.com/controller-plus/sdk.git ../sdk
+git clone --branch v0.41.6 --depth 1 https://github.com/controller-plus/sdk.git ../sdk
 REACT_APP_PONG_RELAY=https://controller.plus npm run build
 mkdir -p build/pong-sdk
-git -C ../sdk archive 35e3a4132e9a8eced61333e1b179463ba9e55c09 src LICENSE.md | tar -xf - -C build/pong-sdk
+git -C ../sdk archive 08ad2c496161f45fec3d245393fb7943b12c342d src LICENSE.md | tar -xf - -C build/pong-sdk
 ```
 
 1. Open **Pong → Phone controls → Connect**. Scan the computer's QR with a phone
