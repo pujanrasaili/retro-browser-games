@@ -118,3 +118,35 @@ test('cancel closes a late room and a failed connection can be retried', async (
   expect(room.close).toHaveBeenCalled();
   expect(result.current.room).toBeUndefined();
 });
+
+test('cancel aborts room creation and a late invitation cannot replace the retry', async () => {
+  const sdk = new URL('/pong-sdk/src/', window.location.href);
+  const room = { ...events(), session: events(), close: jest.fn() };
+  let resolve;
+  const createRoom = jest.fn().mockReturnValueOnce(new Promise(done => { resolve = done; }))
+    .mockResolvedValue(room);
+  jest.doMock(sdk + 'relay-host.mjs', () => ({
+    createRoom, trackPlayers: () => ({ close: jest.fn() }),
+  }), { virtual: true });
+  jest.doMock(sdk + 'surface.mjs', () => ({}), { virtual: true });
+
+  const { result, unmount } = renderHook(() => usePongPhones(usePongGame()));
+  await act(async () => result.current.start());
+  const [{ signal: first }] = createRoom.mock.calls[0];
+  expect(first).toBeInstanceOf(AbortSignal);
+  act(() => result.current.stop());
+  expect(first.aborted).toBe(true);
+
+  await act(async () => result.current.start());
+  const [{ signal: retry }] = createRoom.mock.calls[1];
+  expect(retry.aborted).toBe(false);
+  const late = { close: jest.fn() };
+  await act(async () => resolve(late));
+  expect(late.close).toHaveBeenCalledTimes(1);
+  expect(result.current.room).toBe(room);
+
+  act(() => { window.dispatchEvent(new Event('pagehide')); });
+  expect(retry.aborted).toBe(true);
+  unmount();
+  expect(room.close).toHaveBeenCalledTimes(1);
+});

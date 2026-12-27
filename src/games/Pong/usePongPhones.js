@@ -5,14 +5,14 @@ export const labels = ['Choose a paddle', 'P1 GREEN', 'P2 RED'];
 const colors = [null, '#39ff14', '#ff4757'];
 
 // Load the pinned modules from this build only after Connect.
-async function openRoom(cancelled) {
+async function openRoom(signal) {
   const src = new URL(`${process.env.PUBLIC_URL}/pong-sdk/src/`, window.location.href);
   if (src.origin !== window.location.origin) throw new Error('Host the Pong SDK locally');
   const { createRoom, trackPlayers } = await import(/* webpackIgnore: true */ src + 'relay-host.mjs');
   const surface = await import(/* webpackIgnore: true */ src + 'surface.mjs');
-  if (cancelled()) return;
+  if (signal.aborted) return;
   const room = await createRoom({
-    relay, game: { id: 'pong', name: 'Pong' }, maxPlayers: 2, localControllers: false, peer: false,
+    relay, signal, game: { id: 'pong', name: 'Pong' }, maxPlayers: 2, localControllers: false, peer: false,
   });
   return { room, trackPlayers, surface };
 }
@@ -62,23 +62,25 @@ export default function usePongPhones(game, connect = openRoom) {
 
   useEffect(() => {
     if (!requested) return;
-    let closed = false, room, players, number = 0;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let room, players, number = 0;
     const close = () => {
-      if (closed) return;
-      closed = true;
+      if (signal.aborted) return;
+      controller.abort();
       players?.close();
       room?.close();
     };
     const end = () => { close(); setRequested(false); };
     const fail = () => {
-      if (closed) return;
+      if (signal.aborted) return;
       setError(true);
       pause();
       end();
     };
     window.addEventListener('pagehide', end);
-    connect(() => closed).then(result => {
-      if (closed) return result?.room.close();
+    connect(signal).then(result => {
+      if (signal.aborted) return result?.room.close();
       room = result.room;
       players = result.trackPlayers(room, {
         create: () => ({ number: ++number }),
