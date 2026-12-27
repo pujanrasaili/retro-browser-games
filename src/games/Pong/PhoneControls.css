@@ -1,0 +1,104 @@
+.pong-phones {
+  width: 100%;
+  max-width: 600px;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.pong-devices {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 10px;
+  border-block: 1px solid var(--border);
+}
+
+.pong-devices b {
+  display: block;
+  letter-spacing: 1px;
+}
+
+.pong-phones b,
+.pong-phones h3 {
+  color: var(--green-bright);
+}
+
+.pong-phones .red,
+.pong-devices span:last-child b {
+  color: var(--food-color);
+}
+
+.pong-phones button {
+  background: var(--bg-dark);
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  color: var(--green-bright);
+  padding: 10px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pong-phones button:hover {
+  background: var(--bg-card);
+  box-shadow: 0 0 8px currentColor;
+}
+
+.pong-phones button:disabled,
+.pong-phones ~ .pong-canvas-container .pong-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pong-phones dialog {
+  margin: auto;
+  width: min(460px, 94vw);
+  padding: 24px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--green-dim);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.pong-phones dialog::backdrop {
+  background: var(--bg-dark);
+  opacity: 0.8;
+}
+
+.pong-phones img {
+  background: var(--text-primary);
+  padding: 10px;
+}
+
+.pong-phones dialog > * + *,
+.pong-phones .pong-phone-actions {
+  margin-top: 16px;
+}
+
+.pong-phone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+.pong-phone-row {
+  border-block-start: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+@media (max-width: 480px) {
+  .pong-devices { padding-inline: 0; font-size: 0.65rem; }
+  .pong-phones button { padding-inline: 8px; }
+  .pong-phones ~ .pong-canvas-container .pong-overlay-content { gap: 10px; padding: 10px; }
+  .pong-phones ~ .pong-canvas-container .pong-btn { padding-inline: 10px; letter-spacing: 1px; }
+}
+
+.pong-phones ~ .pong-score-bar .pong-score-label,
+.pong-phones ~ .pong-canvas-container .pong-sub,
+.pong-phones ~ .pong-canvas-container .pong-key-desc {
+  color: var(--text-primary);
+  font-size: 0.65rem;
+}
